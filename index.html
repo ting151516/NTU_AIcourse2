@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>羽球社分帳｜每週填總數，自動算每人</title>
+  <style>
+    :root {
+      --bg: #f3f7f3;
+      --card: #ffffff;
+      --ink: #18342b;
+      --muted: #6d7f75;
+      --line: #e5ece7;
+      --green: #2f8f68;
+      --green-deep: #206b4e;
+      --green-soft: #e9f5ee;
+      --amber: #b9721a;
+      --amber-soft: #fff4e2;
+      --danger: #b8514b;
+      --shadow: 0 12px 32px rgba(29, 70, 52, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC",
+        "Microsoft JhengHei", sans-serif;
+      line-height: 1.6;
+      background:
+        radial-gradient(900px 460px at 8% -8%, #e2f3e8 0%, transparent 65%),
+        radial-gradient(760px 420px at 100% 0%, #eaf2ff 0%, transparent 60%),
+        var(--bg);
+    }
+
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 40px 20px 64px; }
+
+    .hero { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; }
+    .hero-icon {
+      flex: none;
+      width: 54px; height: 54px;
+      display: grid; place-items: center;
+      font-size: 27px;
+      border-radius: 17px;
+      background: var(--green);
+      box-shadow: 0 8px 20px rgba(47, 143, 104, 0.28);
+    }
+    h1 { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: -0.02em; }
+    .hero p { margin: 3px 0 0; color: var(--muted); font-size: 0.94rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .column { display: grid; gap: 20px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 { margin: 0 0 3px; font-size: 1.05rem; display: flex; align-items: center; gap: 9px; }
+    .step {
+      flex: none;
+      width: 25px; height: 25px;
+      display: inline-grid; place-items: center;
+      border-radius: 8px;
+      background: var(--green-soft);
+      color: var(--green-deep);
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+    .hint { margin: 0 0 16px; color: var(--muted); font-size: 0.84rem; }
+
+    button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+    .btn {
+      border-radius: 11px;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--green); color: #fff; }
+    .btn-primary:hover { background: var(--green-deep); }
+    .btn-ghost { background: #fff; border-color: var(--line); color: var(--muted); }
+    .btn-ghost:hover { border-color: var(--green); color: var(--green-deep); }
+    .btn-small { padding: 6px 10px; font-size: 0.78rem; }
+
+    .add-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 0.92rem;
+      color: var(--ink);
+      background: #fbfcfb;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+    input:focus {
+      border-color: var(--green);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(47, 143, 104, 0.13);
+    }
+    input::placeholder { color: #aab7ae; }
+
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .toolbar .count { color: var(--muted); font-size: 0.8rem; }
+    .toolbar-actions { display: flex; gap: 6px; }
+
+    .member-list { display: grid; gap: 8px; max-height: 346px; overflow: auto; padding-right: 2px; }
+    .member {
+      display: flex; align-items: center; gap: 9px;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fcfdfc;
+    }
+    .member.present { border-color: #bfe0cd; background: var(--green-soft); }
+    .member label.name {
+      flex: 1; min-width: 0;
+      display: flex; align-items: center; gap: 9px;
+      cursor: pointer;
+    }
+    .member input[type="checkbox"] {
+      flex: none; width: 18px; height: 18px; margin: 0;
+      accent-color: var(--green); cursor: pointer;
+    }
+    .member .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag {
+      flex: none;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      background: #eef2ef;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .tag.on { background: var(--amber-soft); border-color: #f2d8ac; color: var(--amber); }
+    .icon-btn {
+      flex: none; width: 26px; height: 26px;
+      display: grid; place-items: center;
+      border-radius: 8px; color: #a9b5ad; font-size: 1.05rem; line-height: 1;
+    }
+    .icon-btn:hover { background: #fdeceb; color: var(--danger); }
+    .footnote { margin: 11px 0 0; color: var(--muted); font-size: 0.78rem; }
+
+    .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .field label { display: block; margin-bottom: 6px; font-size: 0.84rem; font-weight: 700; }
+    .field label span { color: var(--muted); font-weight: 400; }
+    .ball-note { margin: 12px 0 16px; font-size: 0.86rem; color: var(--green-deep); font-weight: 700; }
+    .fee-actions { display: flex; gap: 9px; flex-wrap: wrap; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 10px; margin: 14px 0 16px; }
+    .stat { background: #f7faf8; border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; }
+    .stat .v { font-size: 1.22rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .stat .k { color: var(--muted); font-size: 0.73rem; margin-top: 1px; }
+    .stat.hl { background: var(--green-soft); border-color: #cfe8d9; }
+    .stat.hl .v { color: var(--green-deep); }
+    .stat.warn { background: var(--amber-soft); border-color: #f2d8ac; }
+    .stat.warn .v { color: var(--amber); }
+
+    .pay-list { display: grid; gap: 6px; }
+    .pay-row {
+      display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px;
+      padding: 8px 11px; border-radius: 10px; background: #fbfcfb;
+      font-size: 0.9rem;
+    }
+    .pay-row .amount { text-align: right; min-width: 72px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .pay-row.free { background: var(--amber-soft); }
+    .badge-free {
+      font-size: 0.7rem; font-weight: 800; color: var(--amber);
+      background: #fff; border: 1px solid #f2d8ac;
+      padding: 2px 7px; border-radius: 999px;
+    }
+    .pay-row .status { font-size: 0.75rem; color: var(--muted); }
+    .result-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 14px; }
+    .empty {
+      text-align: center; padding: 26px 12px;
+      color: var(--muted); font-size: 0.88rem;
+      background: #f8faf8; border: 1px dashed var(--line); border-radius: 14px;
+    }
+
+    .history-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .record { border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; background: #fcfdfc; margin-top: 8px; }
+    .record summary {
+      cursor: pointer; list-style: none;
+      display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+      font-size: 0.86rem; font-weight: 700;
+    }
+    .record summary::-webkit-details-marker { display: none; }
+    .record summary .meta { color: var(--muted); font-weight: 400; font-size: 0.76rem; text-align: right; }
+    .record .detail {
+      margin-top: 9px; padding-top: 9px;
+      border-top: 1px dashed var(--line);
+      display: grid; gap: 3px;
+      font-size: 0.8rem; color: var(--muted);
+    }
+    .record .detail .line { display: flex; justify-content: space-between; gap: 12px; }
+    .record .detail b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+    footer { text-align: center; color: var(--muted); font-size: 0.78rem; margin-top: 26px; }
+
+    #toast {
+      position: fixed; left: 50%; bottom: 24px;
+      transform: translate(-50%, 16px);
+      max-width: calc(100% - 32px);
+      background: var(--ink); color: #fff;
+      padding: 10px 17px; border-radius: 999px;
+      font-size: 0.86rem; text-align: center;
+      opacity: 0; pointer-events: none; transition: 0.2s;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.22); z-index: 50;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .wrap { padding: 26px 14px 48px; }
+      .card { padding: 18px; border-radius: 16px; }
+      .fields { grid-template-columns: 1fr; }
+      .hero { gap: 12px; }
+      .hero-icon { width: 46px; height: 46px; font-size: 23px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="hero-icon" aria-hidden="true">🏸</div>
+      <div>
+        <h1>羽球社分帳</h1>
+        <p>每週只填總數，出席的人按人數平分，新人首次免費。</p>
+      </div>
+    </header>
+
+    <main class="layout">
+      <div class="column">
+        <section class="card">
+          <h2><span class="step">1</span>社員名單</h2>
+          <p class="hint">建立一次就好，之後每週只要勾選出席。</p>
+          <div class="add-row">
+            <input id="newName" type="text" maxlength="20" placeholder="輸入社員名字，按 Enter 也可以" aria-label="新增社員名字" />
+            <button id="addBtn" class="btn btn-primary" type="button">新增</button>
+          </div>
+          <div class="toolbar">
+            <span id="memberCount" class="count"></span>
+            <div class="toolbar-actions">
+              <button id="selectAll" class="btn btn-ghost btn-small" type="button">全選出席</button>
+              <button id="clearAll" class="btn btn-ghost btn-small" type="button">清空</button>
+            </div>
+          </div>
+          <div id="memberList" class="member-list"></div>
+          <p class="footnote">首次來的人打開「首免」標記，結算過一次後會自動關閉，下次照一般社員分攤。</p>
+        </section>
+
+        <section class="card">
+          <h2><span class="step">2</span>本週費用</h2>
+          <p class="hint">場地費填這週的總金額；球費 = 筒數 × 每筒單價。</p>
+          <div class="fields">
+            <div class="field">
+              <label for="courtFee">場地費總額 <span>(元)</span></label>
+              <input id="courtFee" type="number" min="0" step="1" inputmode="decimal" placeholder="例如 2400" />
+            </div>
+            <div class="field">
+              <label for="tubes">球筒數 <span>(筒)</span></label>
+              <input id="tubes" type="number" min="0" step="1" inputmode="decimal" placeholder="例如 6" />
+            </div>
+            <div class="field">
+              <label for="unitPrice">每筒單價 <span>(元)</span></label>
+              <input id="unitPrice" type="number" min="0" step="1" inputmode="decimal" placeholder="例如 250" />
+            </div>
+          </div>
+          <div id="ballNote" class="ball-note">球費小計 $0</div>
+          <div class="fee-actions">
+            <button id="settleBtn" class="btn btn-primary" type="button">結算並存入紀錄</button>
+            <button id="resetBtn" class="btn btn-ghost" type="button">重置本週</button>
+          </div>
+          <p class="footnote">新人仍算在分攤人數內，但當週場地費＋球費全免；少收的錢由社團吸收，不會轉嫁給其他社員。</p>
+        </section>
+      </div>
+
+      <div class="column">
+        <section class="card" aria-live="polite">
+          <h2><span class="step">3</span>分攤結果</h2>
+          <p class="hint" id="resultDate">邊填邊算，不用按任何按鈕。</p>
+          <div id="resultBody"></div>
+        </section>
+
+        <section class="card">
+          <div class="history-head">
+            <h2>結算紀錄</h2>
+            <button id="clearHistory" class="btn btn-ghost btn-small" type="button">清除紀錄</button>
+          </div>
+          <p class="hint">點一下紀錄可以看當週明細。</p>
+          <div id="historyList"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer>資料只保存在這台電腦的瀏覽器裡，不會上傳；更換瀏覽器或清理資料會遺失紀錄。</footer>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var KEY = "badminton-split-v1";
+      var $ = function (id) { return document.getElementById(id); };
+
+      function blank() {
+        return { members: [], attendance: [], fees: { court: "", tubes: "", unit: "" }, records: [] };
+      }
+
+      function load() {
+        try {
+          var raw = localStorage.getItem(KEY);
+          if (!raw) return blank();
+          var data = JSON.parse(raw) || {};
+          var base = blank();
+          return {
+            members: Array.isArray(data.members) ? data.members : [],
+            attendance: Array.isArray(data.attendance) ? data.attendance : [],
+            fees: Object.assign(base.fees, data.fees || {}),
+            records: Array.isArray(data.records) ? data.records : []
+          };
+        } catch (e) {
+          return blank();
+        }
+      }
+
+      var state = load();
+
+      function save() {
+        try {
+          localStorage.setItem(KEY, JSON.stringify(state));
+        } catch (e) {
+          toast("這台瀏覽器無法保存資料，請改用 Chrome 或 Safari 開啟。");
+        }
+      }
+
+      var toastTimer = null;
+      function toast(msg) {
+        var el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2600);
+      }
+
+      function money(v) {
+        return "$" + Math.round(Number(v) || 0).toLocaleString("zh-TW");
+      }
+      function num(v) {
+        var n = Number(String(v == null ? "" : v).replace(/,/g, ""));
+        return isFinite(n) && n > 0 ? n : 0;
+      }
+      function uid() {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      }
+      function today() {
+        return new Date().toLocaleDateString("zh-TW", { year: "numeric", month: "2-digit", day: "2-digit" });
+      }
+
+      function compute() {
+        var court = Math.round(num(state.fees.court));
+        var tubes = num(state.fees.tubes);
+        var unit = num(state.fees.unit);
+        var ballTotal = Math.round(tubes * unit);
+        var total = court + ballTotal;
+        var attending = state.members.filter(function (m) { return state.attendance.indexOf(m.id) !== -1; });
+        var n = attending.length;
+        var firstTimers = attending.filter(function (m) { return !!m.firstTime; });
+        var regular = n - firstTimers.length;
+
+        var share = 0;
+        if (n > 0) {
+          share = Math.round(total / n);
+          // 四捨五入後若會超收，降 1 元，讓社團吸收差額而不多收社員的錢。
+          if (regular * share > total) share = Math.floor(total / n);
+        }
+
+        var rows = attending.map(function (m) {
+          return { name: m.name, firstTime: !!m.firstTime, amount: m.firstTime ? 0 : share };
+        });
+        var collected = rows.reduce(function (sum, r) { return sum + r.amount; }, 0);
+
+        return {
+          court: court, tubes: tubes, unit: unit, ballTotal: ballTotal,
+          total: total, n: n, firstCount: firstTimers.length,
+          share: share, rows: rows, collected: collected,
+          absorbed: Math.max(0, total - collected)
+        };
+      }
+
+      function renderMembers() {
+        var list = $("memberList");
+        list.textContent = "";
+        state.members.forEach(function (m) {
+          var row = document.createElement("div");
+          var present = state.attendance.indexOf(m.id) !== -1;
+          row.className = "member" + (present ? " present" : "");
+
+          var label = document.createElement("label");
+          label.className = "name";
+          var cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = present;
+          cb.addEventListener("change", function () {
+            if (cb.checked) {
+              if (state.attendance.indexOf(m.id) === -1) state.attendance.push(m.id);
+            } else {
+              state.attendance = state.attendance.filter(function (id) { return id !== m.id; });
+            }
+            save();
+            renderMembers();
+            renderResult();
+          });
+          var name = document.createElement("span");
+          name.className = "nm";
+          name.textContent = m.name;
+          label.appendChild(cb);
+          label.appendChild(name);
+
+          var tag = document.createElement("button");
+          tag.type = "button";
+          tag.className = "tag" + (m.firstTime ? " on" : "");
+          tag.textContent = "首免";
+          tag.title = m.firstTime ? "這位社員首次免費，結算後自動關閉" : "點一下標記為首次免費";
+          tag.addEventListener("click", function () {
+            m.firstTime = !m.firstTime;
+            save();
+            renderMembers();
+            renderResult();
+            if (m.firstTime) toast(m.name + " 已標記為首次免費");
+          });
+
+          var del = document.createElement("button");
+          del.type = "button";
+          del.className = "icon-btn";
+          del.textContent = "×";
+          del.title = "從名單移除 " + m.name;
+          del.addEventListener("click", function () {
+            if (!window.confirm("要從名單移除「" + m.name + "」嗎？")) return;
+            state.members = state.members.filter(function (x) { return x.id !== m.id; });
+            state.attendance = state.attendance.filter(function (id) { return id !== m.id; });
+            save();
+            renderAll();
+          });
+
+          row.appendChild(label);
+          row.appendChild(tag);
+          row.appendChild(del);
+          list.appendChild(row);
+        });
+
+        $("memberCount").textContent = "共 " + state.members.length + " 位社員 · 出席 " + state.attendance.length + " 位";
+      }
+
+      function syncFeeInputs() {
+        $("courtFee").value = state.fees.court;
+        $("tubes").value = state.fees.tubes;
+        $("unitPrice").value = state.fees.unit;
+        updateBallNote();
+      }
+
+      function updateBallNote() {
+        var tubes = num(state.fees.tubes);
+        var unit = num(state.fees.unit);
+        var total = Math.round(tubes * unit);
+        $("ballNote").textContent = tubes && unit
+          ? "球費小計 " + money(total) + "（" + tubes + " 筒 × " + money(unit) + "）"
+          : "球費小計 $0";
+      }
+
+      function stat(value, label, cls) {
+        var box = document.createElement("div");
+        box.className = "stat" + (cls ? " " + cls : "");
+        var v = document.createElement("div");
+        v.className = "v";
+        v.textContent = value;
+        var k = document.createElement("div");
+        k.className = "k";
+        k.textContent = label;
+        box.appendChild(v);
+        box.appendChild(k);
+        return box;
+      }
+
+      function renderResult() {
+        var r = compute();
+        var body = $("resultBody");
+        body.textContent = "";
+        $("resultDate").textContent = today() + " · 邊填邊算，不用按任何按鈕。";
+
+        var stats = document.createElement("div");
+        stats.className = "stats";
+        stats.appendChild(stat(r.n + " 人", "出席人數"));
+        stats.appendChild(stat(r.firstCount + " 人", "首次免費", r.firstCount ? "warn" : ""));
+        stats.appendChild(stat(money(r.total), "總費用"));
+        stats.appendChild(stat(r.n ? money(r.share) : "—", "每人應付", "hl"));
+        stats.appendChild(stat(money(r.absorbed), "社團吸收"));
+        body.appendChild(stats);
+
+        if (!r.n) {
+          var empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "先勾選這週出席的社員，金額會自動算好。";
+          body.appendChild(empty);
+          return;
+        }
+
+        var list = document.createElement("div");
+        list.className = "pay-list";
+        r.rows.forEach(function (row) {
+          var item = document.createElement("div");
+          item.className = "pay-row" + (row.firstTime ? " free" : "");
+          var who = document.createElement("span");
+          who.textContent = row.name;
+          var status = document.createElement("span");
+          status.className = "status";
+          if (row.firstTime) {
+            var badge = document.createElement("span");
+            badge.className = "badge-free";
+            badge.textContent = "首次免費";
+            status.appendChild(badge);
+          } else {
+            status.textContent = "分攤";
+          }
+          var amount = document.createElement("span");
+          amount.className = "amount";
+          amount.textContent = money(row.amount);
+          item.appendChild(who);
+          item.appendChild(status);
+          item.appendChild(amount);
+          list.appendChild(item);
+        });
+        body.appendChild(list);
+
+        var actions = document.createElement("div");
+        actions.className = "result-actions";
+        var copy = document.createElement("button");
+        copy.type = "button";
+        copy.className = "btn btn-ghost btn-small";
+        copy.textContent = "複製結果";
+        copy.addEventListener("click", function () {
+          copyText(formatResult(r, today())).then(function (ok) {
+            toast(ok ? "已複製，可直接貼給社員" : "複製失敗，請手動選取內容");
+          });
+        });
+        actions.appendChild(copy);
+        body.appendChild(actions);
+      }
+
+      function formatResult(r, date) {
+        var lines = [
+          "🏸 羽球社分帳｜" + date,
+          "場地費 " + money(r.court) + "｜球費 " + r.tubes + " 筒 × " + money(r.unit) + " = " + money(r.ballTotal),
+          "出席 " + r.n + " 人（首次免費 " + r.firstCount + " 人）",
+          "每人應付 " + money(r.share) + "｜首次免費 $0",
+          "社團吸收 " + money(r.absorbed),
+          "────────────"
+        ];
+        r.rows.forEach(function (row) {
+          lines.push(row.name + "  " + money(row.amount) + (row.firstTime ? "（首次免費）" : ""));
+        });
+        return lines.join("\n");
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+
+      function renderHistory() {
+        var box = $("historyList");
+        box.textContent = "";
+        if (!state.records.length) {
+          var empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "還沒有結算紀錄。";
+          box.appendChild(empty);
+          return;
+        }
+        state.records.forEach(function (rec) {
+          var d = document.createElement("details");
+          d.className = "record";
+          var sum = document.createElement("summary");
+          var title = document.createElement("span");
+          title.textContent = rec.date;
+          var meta = document.createElement("span");
+          meta.className = "meta";
+          meta.textContent = "出席 " + rec.rows.length + " 人 · 總計 " + money(rec.total) + " · 社團吸收 " + money(rec.absorbed);
+          sum.appendChild(title);
+          sum.appendChild(meta);
+          d.appendChild(sum);
+
+          var detail = document.createElement("div");
+          detail.className = "detail";
+          var info = document.createElement("div");
+          info.textContent = "場地費 " + money(rec.court) + "｜球費 " + money(rec.ballTotal) + "｜每人 " + money(rec.share);
+          detail.appendChild(info);
+          rec.rows.forEach(function (row) {
+            var line = document.createElement("div");
+            line.className = "line";
+            var who = document.createElement("span");
+            who.textContent = row.name + (row.firstTime ? "（首次免費）" : "");
+            var amount = document.createElement("b");
+            amount.textContent = money(row.amount);
+            line.appendChild(who);
+            line.appendChild(amount);
+            detail.appendChild(line);
+          });
+          d.appendChild(detail);
+          box.appendChild(d);
+        });
+      }
+
+      function renderAll() {
+        renderMembers();
+        syncFeeInputs();
+        renderResult();
+        renderHistory();
+      }
+
+      function addMember() {
+        var input = $("newName");
+        var name = input.value.trim();
+        if (!name) { toast("請先輸入名字"); return; }
+        var dup = state.members.some(function (m) { return m.name === name; });
+        if (dup) { toast("名單裡已經有這個名字了"); return; }
+        state.members.push({ id: uid(), name: name, firstTime: false });
+        input.value = "";
+        save();
+        renderMembers();
+        renderResult();
+        input.focus();
+      }
+
+      function settle() {
+        var r = compute();
+        if (!r.n) { toast("先勾選這週出席的社員"); return; }
+        if (r.total <= 0) { toast("請先輸入大於 0 的場地費或球費"); return; }
+        var ok = window.confirm(
+          "結算本週？\n\n出席 " + r.n + " 人（首次免費 " + r.firstCount + " 人）\n每人應付 " +
+          money(r.share) + "，首次免費 $0\n社團吸收 " + money(r.absorbed) +
+          "\n\n結算後會把首次免費標記關閉，並清空出席勾選。"
+        );
+        if (!ok) return;
+
+        var date = today();
+        state.records.unshift({
+          id: uid(), date: date,
+          court: r.court, tubes: r.tubes, unit: r.unit, ballTotal: r.ballTotal,
+          total: r.total, share: r.share, absorbed: r.absorbed, rows: r.rows
+        });
+        state.records = state.records.slice(0, 60);
+
+        state.members.forEach(function (m) {
+          if (m.firstTime && state.attendance.indexOf(m.id) !== -1) m.firstTime = false;
+        });
+        state.attendance = [];
+        save();
+        renderAll();
+        copyText(formatResult(r, date)).then(function (copied) {
+          toast(copied ? "已結算並複製結果，可開始下一週" : "已結算並存入紀錄，可開始下一週");
+        });
+      }
+
+      $("addBtn").addEventListener("click", addMember);
+      $("newName").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); addMember(); }
+      });
+      $("selectAll").addEventListener("click", function () {
+        state.attendance = state.members.map(function (m) { return m.id; });
+        save(); renderMembers(); renderResult();
+      });
+      $("clearAll").addEventListener("click", function () {
+        state.attendance = [];
+        save(); renderMembers(); renderResult();
+      });
+
+      ["court", "tubes", "unit"].forEach(function (key) {
+        var idMap = { court: "courtFee", tubes: "tubes", unit: "unitPrice" };
+        $(idMap[key]).addEventListener("input", function () {
+          state.fees[key] = this.value;
+          save();
+          updateBallNote();
+          renderResult();
+        });
+      });
+
+      $("resetBtn").addEventListener("click", function () {
+        if (!window.confirm("重置本週？會清空出席勾選與費用，社員名單和紀錄會保留。")) return;
+        state.attendance = [];
+        state.fees = blank().fees;
+        save();
+        renderAll();
+        toast("已重置，可以開始新的一週");
+      });
+
+      $("settleBtn").addEventListener("click", settle);
+
+      $("clearHistory").addEventListener("click", function () {
+        if (!state.records.length) { toast("沒有紀錄可清除"); return; }
+        if (!window.confirm("確定清除所有結算紀錄？社員名單與首次免費狀態不會改變。")) return;
+        state.records = [];
+        save();
+        renderHistory();
+        toast("紀錄已清除");
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
